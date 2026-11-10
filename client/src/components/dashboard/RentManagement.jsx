@@ -45,15 +45,17 @@ const RentManagement = () => {
     }
   }, [user?.id, authLoading, fetchDashboardData]);
 
-  // Compute Overall stats
+  // Compute overall room & tenant metrics
   const totalProperties = properties.length;
   
   let totalRooms = 0;
   let totalTenants = 0;
-  properties.forEach(p => {
+  properties.forEach((p) => {
     if (Array.isArray(p.rooms)) {
       totalRooms += p.rooms.length;
-      totalTenants += p.rooms.filter(r => Boolean(r.is_occupied || (r.tenant_name && r.tenant_name.trim() !== ''))).length;
+      totalTenants += p.rooms.filter(
+        (r) => Boolean(r.is_occupied || (r.tenant_name && r.tenant_name.trim() !== ''))
+      ).length;
     }
   });
 
@@ -63,16 +65,28 @@ const RentManagement = () => {
   // Helper to check case-insensitive payment status
   const isPaid = (status) => typeof status === 'string' && status.toLowerCase() === 'paid';
 
-  // Financial aggregates
-  const totalRevenue = receipts
-    .filter(r => isPaid(r.status))
+  // Strict Relationship Matching: Only include receipts from active, existing properties & rooms
+  const validPropertyIds = new Set(properties.map((p) => p.id));
+  const validRoomIds = new Set(
+    properties.flatMap((p) => (Array.isArray(p.rooms) ? p.rooms.map((r) => r.id) : []))
+  );
+
+  const activeReceipts = receipts.filter((r) => {
+    const propId = r.property_id || r.tenancies?.rooms?.property_id || r.tenancies?.property_id;
+    const roomId = r.room_id || r.tenancies?.room_id;
+    return (propId && validPropertyIds.has(propId)) || (roomId && validRoomIds.has(roomId));
+  });
+
+  // Financial aggregates calculated strictly from activeReceipts
+  const totalRevenue = activeReceipts
+    .filter((r) => isPaid(r.status))
     .reduce((sum, r) => sum + (Number(r.total_bill) || 0), 0);
 
-  const duePayments = receipts
-    .filter(r => !isPaid(r.status))
+  const duePayments = activeReceipts
+    .filter((r) => !isPaid(r.status))
     .reduce((sum, r) => sum + (Number(r.total_bill) || 0), 0);
 
-  const estimatedRevenue = receipts.reduce((sum, r) => sum + (Number(r.total_bill) || 0), 0);
+  const estimatedRevenue = activeReceipts.reduce((sum, r) => sum + (Number(r.total_bill) || 0), 0);
 
   // Portfolio Overview Cards
   const portfolioCards = [
@@ -237,20 +251,25 @@ const RentManagement = () => {
             {properties.map((prop) => {
               const propRooms = Array.isArray(prop.rooms) ? prop.rooms : [];
               const propRoomsCount = propRooms.length;
-              const propTenantsCount = propRooms.filter(r => Boolean(r.is_occupied || (r.tenant_name && r.tenant_name.trim() !== ''))).length;
+              const propTenantsCount = propRooms.filter(
+                (r) => Boolean(r.is_occupied || (r.tenant_name && r.tenant_name.trim() !== ''))
+              ).length;
               const propOccupancy = propRoomsCount > 0 ? Math.round((propTenantsCount / propRoomsCount) * 100) : 0;
               
-              // Inspect direct or nested property relationships
-              const propReceipts = receipts.filter(r => 
-                r.property_id === prop.id || r.tenancies?.property_id === prop.id
+              // Only pull receipts for this property from activeReceipts
+              const propReceipts = activeReceipts.filter(
+                (r) =>
+                  r.property_id === prop.id ||
+                  r.tenancies?.property_id === prop.id ||
+                  r.tenancies?.rooms?.property_id === prop.id
               );
               
               const propCollected = propReceipts
-                .filter(r => isPaid(r.status))
+                .filter((r) => isPaid(r.status))
                 .reduce((sum, r) => sum + (Number(r.total_bill) || 0), 0);
 
               const propDue = propReceipts
-                .filter(r => !isPaid(r.status))
+                .filter((r) => !isPaid(r.status))
                 .reduce((sum, r) => sum + (Number(r.total_bill) || 0), 0);
 
               const propEstimated = propReceipts.reduce((sum, r) => sum + (Number(r.total_bill) || 0), 0);

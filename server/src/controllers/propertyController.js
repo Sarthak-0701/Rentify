@@ -23,7 +23,7 @@ export const getMyProperties = async (req, res, next) => {
       console.warn('Redis read fallback to DB:', cacheErr.message);
     }
 
-    // 2. Database Fetch: properties -> rooms -> tenancies
+    // 2. Database Fetch
     const { data, error } = await req.supabase
       .from('properties')
       .select(`
@@ -35,7 +35,7 @@ export const getMyProperties = async (req, res, next) => {
           id,
           room_number,
           base_rent,
-          tenancies (
+          tenancies!tenancies_room_id_fkey (
             id,
             invite_code,
             status,
@@ -72,21 +72,17 @@ export const getMyProperties = async (req, res, next) => {
       });
     }
 
-    // Flatten tenancies so the frontend gets is_occupied, tenant_code, and tenant_name cleanly
+    // Format properties for frontend
     const properties = (data || []).map((prop) => ({
       ...prop,
       rooms: (prop.rooms || []).map((rm) => {
-        // Find the active lease
         const activeTenancy =
           rm.tenancies?.find((t) => t.status?.toLowerCase() === 'active') || null;
-        
-        // Fallback for code display if inactive
         const anyTenancy = activeTenancy || rm.tenancies?.[0] || null;
 
-        // Priority: Real profile full_name > Offline owner-entered name
-        const resolvedTenantName = 
-          (activeTenancy?.tenant_id ? tenantMap[activeTenancy.tenant_id] : null) || 
-          activeTenancy?.offline_tenant_name || 
+        const resolvedTenantName =
+          (activeTenancy?.tenant_id ? tenantMap[activeTenancy.tenant_id] : null) ||
+          activeTenancy?.offline_tenant_name ||
           null;
 
         const isOccupied = Boolean(
@@ -105,7 +101,7 @@ export const getMyProperties = async (req, res, next) => {
       }),
     }));
 
-    // 3. Populate Redis Cache for 5 minutes
+    // 3. Cache in Redis
     try {
       await setCache(cacheKey, properties, 300);
     } catch (cacheErr) {
@@ -207,6 +203,7 @@ export const updateProperty = async (req, res, next) => {
       .update(updates)
       .eq('id', id)
       .eq('owner_id', req.user.id)
+      .is('deleted_at', null)
       .select()
       .single();
 
@@ -232,10 +229,23 @@ export const deleteProperty = async (req, res, next) => {
 
     if (error) throw error;
 
-    await invalidateCachePattern(`owner:properties:${req.user.id}*`);
+    // Invalidate owner properties, owner receipts, and all affected tenant caches
+    try {
+      await Promise.all([
+        invalidateCachePattern(`owner:properties:${req.user.id}*`),
+        invalidateCachePattern(`receipts:user:${req.user.id}*`),
+        invalidateCachePattern('tenant:rentals:*'),
+        invalidateCachePattern('receipts:user:*'),
+      ]);
+    } catch (cacheErr) {
+      console.warn('Cache invalidation warning:', cacheErr.message);
+    }
 
-    return res.status(200).json({ success: true, message: 'Property deleted successfully.' });
+    return res.status(200).json({
+      success: true,
+      message: 'Property and all associated rooms/records permanently deleted.',
+    });
   } catch (err) {
     next(err);
   }
-}; 
+};

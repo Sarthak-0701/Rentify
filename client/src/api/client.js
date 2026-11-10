@@ -43,30 +43,28 @@ export const apiClient = async (endpoint, options = {}) => {
 };
 
 // Inside client/src/api/client.js
-  const pendingRequests = new Map();
+const pendingRequests = new Map();
 
-  export const cachedGet = async (url, config = {}) => {
-    const cacheKey = url;
+export const cachedGet = async (url, options = {}) => {
+  const cacheKey = url;
 
-    // If this exact request is already in-flight, return the existing promise
-    if (pendingRequests.has(cacheKey)) {
-      return pendingRequests.get(cacheKey);
-    }
+  if (pendingRequests.has(cacheKey)) {
+    return pendingRequests.get(cacheKey);
+  }
 
-    const requestPromise = api.get(url, config)
-      .then((res) => {
-        // Clear after 2 seconds
-        setTimeout(() => pendingRequests.delete(cacheKey), 2000);
-        return res.data;
-      })
-      .catch((err) => {
-        pendingRequests.delete(cacheKey);
-        throw err;
-      });
+  const requestPromise = apiClient(url, { ...options, method: 'GET' })
+    .then((res) => {
+      setTimeout(() => pendingRequests.delete(cacheKey), 2000);
+      return res;
+    })
+    .catch((err) => {
+      pendingRequests.delete(cacheKey);
+      throw err;
+    });
 
-    pendingRequests.set(cacheKey, requestPromise);
-    return requestPromise;
-  };
+  pendingRequests.set(cacheKey, requestPromise);
+  return requestPromise;
+};
 
 export const api = {
   // Properties

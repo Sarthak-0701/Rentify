@@ -1,12 +1,12 @@
-import React from 'react'
-import RentManagement from '../../components/dashboard/RentManagement'
+import React from 'react';
+import RentManagement from '../../components/dashboard/RentManagement';
 
 const OwnerDashboard = () => {
   return (
-    <div className='w-full py-4 flex flex-col'>
-        <RentManagement />
+    <div className="w-full py-2 flex flex-col">
+      <RentManagement />
     </div>
-  )
-}
+  );
+};
 
-export default OwnerDashboard
+export default OwnerDashboard;

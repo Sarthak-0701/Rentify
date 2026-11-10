@@ -326,20 +326,21 @@ export const acceptTenancyRequest = async (req, res, next) => {
       return res.status(403).json({ success: false, error: 'Unauthorized: You do not own this property.' });
     }
 
-    // 2. Find the room's primary tenancy row that holds the room's invite code
+    // 2. Find the room's primary tenancy row (holds the room's invite code)
     const { data: primaryTenancies } = await adminSupabase
       .from('tenancies')
-      .select('id, invite_code')
+      .select('id, invite_code, tenant_id')
       .eq('room_id', pendingTenancy.room_id)
       .not('invite_code', 'is', null)
       .limit(1);
 
     const primaryTenancy = primaryTenancies?.[0] || null;
+    const previousTenantId = primaryTenancy?.tenant_id || null;
 
     let updatedTenancy;
 
     if (primaryTenancy) {
-      // Update existing primary tenancy with approved tenant id, clear offline name, keep invite code intact
+      // Update primary tenancy to new tenant, clear offline name, retain invite code
       const { data: updated, error: updateErr } = await adminSupabase
         .from('tenancies')
         .update({
@@ -359,7 +360,7 @@ export const acceptTenancyRequest = async (req, res, next) => {
       // Delete the pending request row
       await adminSupabase.from('tenancies').delete().eq('id', id);
     } else {
-      // If no prior tenancy existed with invite code, assign fresh invite code and activate this row
+      // Fallback: assign fresh invite code and activate this pending request row
       const newInviteCode = 'RENT-' + crypto.randomBytes(3).toString('hex').toUpperCase();
       const { data: activated, error: actErr } = await adminSupabase
         .from('tenancies')
@@ -376,18 +377,35 @@ export const acceptTenancyRequest = async (req, res, next) => {
       updatedTenancy = activated;
     }
 
-    // 3. Clear any remaining competing pending requests for this room
+    // 3. Clean up any other tenancy rows for this room (pending or old active)
+    const activeTenancyId = updatedTenancy.id;
     await adminSupabase
       .from('tenancies')
       .delete()
       .eq('room_id', pendingTenancy.room_id)
-      .eq('status', 'pending');
+      .neq('id', activeTenancyId);
 
-    // 4. Invalidate Redis caches
-    await invalidateCachePattern(`owner:properties:${ownerId}*`);
-    if (pendingTenancy.tenant_id) {
-      await invalidateCachePattern(`receipts:user:${pendingTenancy.tenant_id}*`);
-      await invalidateCachePattern(`tenant:rentals:${pendingTenancy.tenant_id}*`); // <-- ADD THIS
+    // 4. Invalidate Redis caches for OWNER, NEW TENANT, and PREVIOUS TENANT
+    try {
+      const cachePurges = [
+        invalidateCachePattern(`owner:properties:${ownerId}*`),
+        invalidateCachePattern('tenant:rentals:*'),
+        invalidateCachePattern('receipts:user:*'),
+      ];
+
+      if (pendingTenancy.tenant_id) {
+        cachePurges.push(invalidateCachePattern(`tenant:rentals:${pendingTenancy.tenant_id}*`));
+        cachePurges.push(invalidateCachePattern(`receipts:user:${pendingTenancy.tenant_id}*`));
+      }
+
+      if (previousTenantId) {
+        cachePurges.push(invalidateCachePattern(`tenant:rentals:${previousTenantId}*`));
+        cachePurges.push(invalidateCachePattern(`receipts:user:${previousTenantId}*`));
+      }
+
+      await Promise.all(cachePurges);
+    } catch (cacheErr) {
+      console.warn('Redis cache invalidation warning:', cacheErr.message);
     }
 
     return res.status(200).json({
@@ -441,7 +459,7 @@ export const getTenantActiveRentals = async (req, res, next) => {
     const tenantId = req.user.id;
     const cacheKey = `tenant:rentals:${tenantId}`;
 
-    // 1. Check Redis cache first (~20-25ms response time)
+    // 1. Check Redis cache (~20-25ms response time)
     try {
       const cached = await getCache(cacheKey);
       if (cached) {
@@ -452,7 +470,7 @@ export const getTenantActiveRentals = async (req, res, next) => {
       console.warn('Redis cache read error for tenant rentals:', cacheErr.message);
     }
 
-    // 2. Fetch tenancies with nested room, property, and owner profile in ONE single round-trip
+    // 2. Fetch tenancies with nested room, property, and owner profile (including upi_id)
     const { data: tenancies, error } = await adminSupabase
       .from('tenancies')
       .select(`
@@ -475,7 +493,8 @@ export const getTenantActiveRentals = async (req, res, next) => {
           owner_id,
           profiles:owner_id (
             id,
-            full_name
+            full_name,
+            upi_id
           )
         )
       `)
@@ -483,8 +502,7 @@ export const getTenantActiveRentals = async (req, res, next) => {
       .eq('status', 'active');
 
     if (error) {
-      // Fallback: If foreign key relationships aren't cached or fail join syntax,
-      // run batch-lookup queries using .in() rather than N individual queries:
+      // Fallback batch lookup using .in()
       const { data: rawTenancies, error: rawErr } = await adminSupabase
         .from('tenancies')
         .select('id, property_id, room_id, rent_amount, start_date, invite_code, status')
@@ -511,15 +529,20 @@ export const getTenantActiveRentals = async (req, res, next) => {
       const ownerIds = (propertiesRes.data || []).map((p) => p.owner_id).filter(Boolean);
       const { data: ownerProfiles } = await adminSupabase
         .from('profiles')
-        .select('id, full_name')
+        .select('id, full_name, upi_id')
         .in('id', ownerIds);
 
-      const profileMap = Object.fromEntries((ownerProfiles || []).map((prof) => [prof.id, prof.full_name]));
+      const profileMap = Object.fromEntries(
+        (ownerProfiles || []).map((prof) => [
+          prof.id,
+          { full_name: prof.full_name, upi_id: prof.upi_id || '' }
+        ])
+      );
 
       const fallbackFormatted = rawTenancies.map((t) => {
         const room = roomMap[t.room_id] || {};
         const prop = propMap[t.property_id] || {};
-        const ownerName = profileMap[prop.owner_id] || 'Landlord';
+        const ownerDetails = profileMap[prop.owner_id] || { full_name: 'Landlord', upi_id: '' };
 
         return {
           id: room.id || t.id,
@@ -534,7 +557,8 @@ export const getTenantActiveRentals = async (req, res, next) => {
             name: prop.name || 'Property',
             address: prop.address,
             owner_id: prop.owner_id,
-            owner_name: ownerName,
+            owner_name: ownerDetails.full_name,
+            owner_upi: ownerDetails.upi_id,
           },
         };
       });
@@ -548,7 +572,7 @@ export const getTenantActiveRentals = async (req, res, next) => {
       return res.status(200).json({ success: true, data: [] });
     }
 
-    // 3. Format response from the single joined query
+    // Format response from single joined query
     const formatted = tenancies.map((t) => ({
       id: t.rooms?.id || t.id,
       tenancy_id: t.id,
@@ -563,10 +587,10 @@ export const getTenantActiveRentals = async (req, res, next) => {
         address: t.properties?.address,
         owner_id: t.properties?.owner_id,
         owner_name: t.properties?.profiles?.full_name || 'Landlord',
+        owner_upi: t.properties?.profiles?.upi_id || '',
       },
     }));
 
-    // 4. Save to Redis
     try {
       await setCache(cacheKey, formatted, 300);
     } catch (cacheErr) {

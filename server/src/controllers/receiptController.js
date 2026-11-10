@@ -1,11 +1,13 @@
 import { generateReceiptSchema } from '../validators/receiptValidator.js';
 import { getCache, setCache, invalidateCachePattern } from '../config/redis.js';
+import { adminSupabase } from '../config/supabase.js';
 
 export const generateReceipt = async (req, res, next) => {
   try {
     const validated = generateReceiptSchema.parse(req.body);
+    const dbClient = adminSupabase || req.supabase;
 
-    const { data: tenancy, error: tenancyError } = await req.supabase
+    const { data: tenancy, error: tenancyError } = await dbClient
       .from('tenancies')
       .select('id, rent_amount, tenant_id')
       .eq('id', validated.tenancy_id)
@@ -20,7 +22,7 @@ export const generateReceipt = async (req, res, next) => {
     }
 
     const baseRent = Number(tenancy.rent_amount);
-    const unitsConsumed = validated.new_reading - validated.old_reading;
+    const unitsConsumed = Math.max(0, validated.new_reading - validated.old_reading);
     const electricityTotal = unitsConsumed * validated.electricity_rate;
     const waterCharges = validated.water_charges || 0;
     const trashCharges = validated.trash_charges || 0;
@@ -30,12 +32,12 @@ export const generateReceipt = async (req, res, next) => {
       (baseRent + electricityTotal + waterCharges + trashCharges + previousBalance).toFixed(2)
     );
 
-    const { data: receipt, error: insertError } = await req.supabase
+    const { data: receipt, error: insertError } = await dbClient
       .from('receipts')
       .insert({
         tenancy_id: tenancy.id,
         owner_id: req.user.id,
-        tenant_id: tenancy.tenant_id,
+        tenant_id: tenancy.tenant_id || null,
         billing_date: validated.billing_date,
         base_rent: baseRent,
         old_reading: validated.old_reading,
@@ -52,10 +54,12 @@ export const generateReceipt = async (req, res, next) => {
 
     if (insertError) throw insertError;
 
-    await invalidateCachePattern(`receipts:user:${req.user.id}*`);
-    if (tenancy.tenant_id) {
-      await invalidateCachePattern(`receipts:user:${tenancy.tenant_id}*`);
-    }
+    // Invalidate caches
+    await Promise.all([
+      invalidateCachePattern(`receipts:user:${req.user.id}*`),
+      invalidateCachePattern('tenant:rentals:*'),
+      tenancy.tenant_id ? invalidateCachePattern(`receipts:user:${tenancy.tenant_id}*`) : Promise.resolve(),
+    ]);
 
     return res.status(201).json({
       success: true,
@@ -71,7 +75,7 @@ export const getMyReceipts = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    const limit = parseInt(req.query.limit) || 50;
     const offset = (page - 1) * limit;
 
     const cacheKey = `receipts:user:${userId}:page:${page}:limit:${limit}`;
@@ -81,11 +85,23 @@ export const getMyReceipts = async (req, res, next) => {
       return res.status(200).json({ success: true, source: 'cache', ...cachedData });
     }
 
-    const { data, error, count } = await req.supabase
+    const dbClient = adminSupabase || req.supabase;
+
+    // 1. Fetch user's active tenancy IDs
+    const { data: userTenancies } = await dbClient
+      .from('tenancies')
+      .select('id')
+      .eq('tenant_id', userId);
+
+    const userTenancyIds = (userTenancies || []).map((t) => t.id);
+
+    // 2. Query receipts where user is owner, tenant, or holds the tenancy
+    let query = dbClient
       .from('receipts')
-      .select(`
+      .select(
+        `
         *,
-        tenancies (
+        tenancies!receipts_tenancy_id_fkey (
           id,
           tenant_id,
           room_id,
@@ -101,16 +117,37 @@ export const getMyReceipts = async (req, res, next) => {
             )
           )
         )
-      `)
+      `,
+        { count: 'exact' }
+      );
+
+    if (userTenancyIds.length > 0) {
+      query = query.or(
+        `owner_id.eq.${userId},tenant_id.eq.${userId},tenancy_id.in.(${userTenancyIds.join(',')})`
+      );
+    } else {
+      query = query.or(`owner_id.eq.${userId},tenant_id.eq.${userId}`);
+    }
+
+    const { data, error, count } = await query
       .order('billing_date', { ascending: false })
       .range(offset, offset + limit - 1);
 
     if (error) throw error;
 
-    const enrichedData = (data || []).map((r) => ({
+    // 3. Keep receipts whose parent room and property still exist
+    const validReceipts = (data || []).filter(
+      (r) => r.tenancies && r.tenancies.rooms && r.tenancies.rooms.properties
+    );
+
+    const enrichedData = validReceipts.map((r) => ({
       ...r,
       room_id: r.room_id || r.tenancies?.room_id || r.tenancies?.rooms?.id || null,
-      property_id: r.property_id || r.tenancies?.rooms?.property_id || r.tenancies?.rooms?.properties?.id || null,
+      property_id:
+        r.property_id ||
+        r.tenancies?.rooms?.property_id ||
+        r.tenancies?.rooms?.properties?.id ||
+        null,
       room_number: r.tenancies?.rooms?.room_number || null,
       property_name: r.tenancies?.rooms?.properties?.name || null,
     }));
@@ -120,8 +157,8 @@ export const getMyReceipts = async (req, res, next) => {
       pagination: {
         page,
         limit,
-        totalRecords: count,
-        totalPages: Math.ceil(count / limit),
+        totalRecords: count ?? enrichedData.length,
+        totalPages: Math.ceil((count ?? enrichedData.length) / limit),
       },
     };
 
@@ -137,24 +174,37 @@ export const updateReceiptStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
+    const dbClient = adminSupabase || req.supabase;
 
     if (!['paid', 'unpaid'].includes(status?.toLowerCase())) {
       return res.status(400).json({ success: false, message: 'Status must be paid or unpaid.' });
     }
 
-    const { data, error } = await req.supabase
+    const { data, error } = await dbClient
       .from('receipts')
       .update({ status: status.toLowerCase() })
       .eq('id', id)
-      .select()
+      .select('id, owner_id, tenant_id, status')
       .single();
 
     if (error) throw error;
 
-    await invalidateCachePattern(`receipts:user:${req.user.id}*`);
-    if (data?.tenant_id) {
-      await invalidateCachePattern(`receipts:user:${data.tenant_id}*`);
+    // Invalidate Redis caches for OWNER, TENANT, and RENTALS
+    const cachePurges = [
+      invalidateCachePattern(`receipts:user:${req.user.id}*`),
+      invalidateCachePattern('tenant:rentals:*'),
+    ];
+
+    if (data?.owner_id) {
+      cachePurges.push(invalidateCachePattern(`receipts:user:${data.owner_id}*`));
+      cachePurges.push(invalidateCachePattern(`owner:properties:${data.owner_id}*`));
     }
+
+    if (data?.tenant_id) {
+      cachePurges.push(invalidateCachePattern(`receipts:user:${data.tenant_id}*`));
+    }
+
+    await Promise.all(cachePurges);
 
     return res.status(200).json({ success: true, data });
   } catch (err) {
@@ -166,6 +216,7 @@ export const updateReceipt = async (req, res, next) => {
   try {
     const { id } = req.params;
     const ownerId = req.user.id;
+    const dbClient = adminSupabase || req.supabase;
     const {
       billing_date,
       base_rent,
@@ -179,7 +230,7 @@ export const updateReceipt = async (req, res, next) => {
       status,
     } = req.body;
 
-    const { data: existingReceipt, error: fetchErr } = await req.supabase
+    const { data: existingReceipt, error: fetchErr } = await dbClient
       .from('receipts')
       .select('id, owner_id, tenant_id')
       .eq('id', id)
@@ -205,7 +256,7 @@ export const updateReceipt = async (req, res, next) => {
       updates.status = s === 'pending' ? 'unpaid' : s;
     }
 
-    const { data: updated, error: updateErr } = await req.supabase
+    const { data: updated, error: updateErr } = await dbClient
       .from('receipts')
       .update(updates)
       .eq('id', id)
@@ -214,10 +265,13 @@ export const updateReceipt = async (req, res, next) => {
 
     if (updateErr) throw updateErr;
 
-    await invalidateCachePattern(`receipts:user:${ownerId}*`);
-    if (existingReceipt.tenant_id) {
-      await invalidateCachePattern(`receipts:user:${existingReceipt.tenant_id}*`);
-    }
+    await Promise.all([
+      invalidateCachePattern(`receipts:user:${ownerId}*`),
+      invalidateCachePattern('tenant:rentals:*'),
+      existingReceipt.tenant_id
+        ? invalidateCachePattern(`receipts:user:${existingReceipt.tenant_id}*`)
+        : Promise.resolve(),
+    ]);
 
     return res.status(200).json({ success: true, message: 'Receipt updated successfully.', data: updated });
   } catch (err) {
@@ -229,8 +283,9 @@ export const deleteReceipt = async (req, res, next) => {
   try {
     const { id } = req.params;
     const ownerId = req.user.id;
+    const dbClient = adminSupabase || req.supabase;
 
-    const { data: existingReceipt } = await req.supabase
+    const { data: existingReceipt } = await dbClient
       .from('receipts')
       .select('id, owner_id, tenant_id')
       .eq('id', id)
@@ -241,7 +296,7 @@ export const deleteReceipt = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Receipt not found or unauthorized.' });
     }
 
-    const { error: delErr } = await req.supabase
+    const { error: delErr } = await dbClient
       .from('receipts')
       .delete()
       .eq('id', id)
@@ -249,10 +304,13 @@ export const deleteReceipt = async (req, res, next) => {
 
     if (delErr) throw delErr;
 
-    await invalidateCachePattern(`receipts:user:${ownerId}*`);
-    if (existingReceipt.tenant_id) {
-      await invalidateCachePattern(`receipts:user:${existingReceipt.tenant_id}*`);
-    }
+    await Promise.all([
+      invalidateCachePattern(`receipts:user:${ownerId}*`),
+      invalidateCachePattern('tenant:rentals:*'),
+      existingReceipt.tenant_id
+        ? invalidateCachePattern(`receipts:user:${existingReceipt.tenant_id}*`)
+        : Promise.resolve(),
+    ]);
 
     return res.status(200).json({ success: true, message: 'Receipt deleted successfully.' });
   } catch (err) {

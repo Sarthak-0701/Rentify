@@ -1,128 +1,3 @@
-// import React, { useState } from 'react';
-// import { User, Home, Calendar, Zap, Droplets, Trash2, Wallet, Banknote } from 'lucide-react';
-
-// const RentCalculator = () => {
-//   const [form, setForm] = useState({
-//     tenant: '', owner: '', room: '', date: '',
-//     baseRent: 0, oldRead: 0, newRead: 0, elecRate: 10,
-//     water: 0, trash: 0, balance: 0
-//   });
-
-//   const handleChange = (e) => {
-//     setForm({ ...form, [e.target.name]: parseFloat(e.target.value) || e.target.value });
-//   };
-
-//   const electricityUnits = Math.max(0, form.newRead - form.oldRead);
-//   const electricityTotal = electricityUnits * (parseFloat(form.elecRate) || 0);
-//   const totalBill = (parseFloat(form.baseRent) || 0) + electricityTotal + 
-//                     (parseFloat(form.water) || 0) + (parseFloat(form.trash) || 0) + 
-//                     (parseFloat(form.balance) || 0);
-
-//   return (
-//     <div className='h-full w-1/2 bg-linear-to-b from-slate-950 to-black border border-slate-900 p-5 rounded-2xl shadow-2xl text-white flex flex-col justify-between relative overflow-hidden'>
-//       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-px bg-linear-to-r from-transparent via-blue-500/30 to-transparent" />
-      
-//       <h2 className='text-xl font-bold text-white tracking-tight mb-4'>Rent Calculator</h2>
-      
-//       <div className='flex-1 space-y-3.5 overflow-y-auto pr-1 select-custom-scroll'>
-//         {/* Row 1: Room & Date */}
-//         <div className='grid grid-cols-2 gap-3'>
-//           <div className="relative">
-//             <Home className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-//             <input name="PropertyId" onChange={handleChange} type="text" placeholder="Property Id" className="w-full bg-slate-900/90 border border-slate-800 focus:border-blue-500 pl-9 pr-3 py-2 rounded-lg text-xs text-white placeholder-gray-500 outline-none transition-colors" />
-//           </div>
-//           <div className="relative">
-//             <Home className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-//             <input name="PropertyName" onChange={handleChange} type="text" placeholder="Property Name" className="w-full bg-slate-900/90 border border-slate-800 focus:border-blue-500 pl-9 pr-3 py-2 rounded-lg text-xs text-white placeholder-gray-500 outline-none transition-colors" />
-//           </div>
-//           <div className="relative">
-//             <Home className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-//             <input name="room" onChange={handleChange} type="text" placeholder="Room Num" className="w-full bg-slate-900/90 border border-slate-800 focus:border-blue-500 pl-9 pr-3 py-2 rounded-lg text-xs text-white placeholder-gray-500 outline-none transition-colors" />
-//           </div>
-//           <div className="relative">
-//             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-//             <input name="date" onChange={handleChange} type="date" className="w-full bg-slate-900/90 border border-slate-800 focus:border-blue-500 pl-9 pr-3 py-2 rounded-lg text-xs text-white placeholder-gray-500 outline-none transition-colors
-//             scheme-dark 
-//             [&::-webkit-calendar-picker-indicator]:hover:cursor-pointer 
-//             [&::-webkit-calendar-picker-indicator]:invert-[0.3] 
-//             [&::-webkit-calendar-picker-indicator]:sepia 
-//             [&::-webkit-calendar-picker-indicator]:hue-rotate-190 
-//             [&::-webkit-calendar-picker-indicator]:saturate-[5]" />
-//           </div>
-//         </div>
-
-//         {/* Row 2: Tenant & Owner */}
-//         <div className='grid grid-cols-2 gap-3'>
-//           <div className="relative">
-//             <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-//             <input name="tenant" onChange={handleChange} type="text" placeholder="Tenant Name" className="w-full bg-slate-900/90 border border-slate-800 focus:border-blue-500 pl-9 pr-3 py-2 rounded-lg text-xs text-white placeholder-gray-500 outline-none transition-colors" />
-//           </div>
-//           <div className="relative">
-//             <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-//             <input name="owner" onChange={handleChange} type="text" placeholder="Owner Name" className="w-full bg-slate-900/90 border border-slate-800 focus:border-blue-500 pl-9 pr-3 py-2 rounded-lg text-xs text-white placeholder-gray-500 outline-none transition-colors" />
-//           </div>
-//         </div>
-
-//         <div className='h-px bg-slate-900 my-1' />
-
-//         {/* Row 3: Base Rent */}
-//         <div className="relative">
-//           <Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-400" />
-//           <input name="baseRent" onChange={handleChange} type="number" placeholder="Monthly Base Rent" className="w-full bg-slate-900/90 border border-slate-800 focus:border-emerald-500 pl-10 pr-4 py-2 rounded-lg text-xs text-white placeholder-gray-500 outline-none transition-colors" />
-//         </div>
-
-//         {/* Row 4: Electricity Detailed */}
-//         <div className='grid grid-cols-3 gap-2 bg-slate-950/60 p-2.5 rounded-xl border border-slate-900'>
-//           <div className="flex flex-col gap-1">
-//             <span className="text-[9px] font-semibold uppercase tracking-wider text-gray-400 ml-1">Old Reading</span>
-//             <input name="oldRead" onChange={handleChange} type="number" className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs outline-none focus:border-blue-500" />
-//           </div>
-//           <div className="flex flex-col gap-1">
-//             <span className="text-[9px] font-semibold uppercase tracking-wider text-gray-400 ml-1">New Reading</span>
-//             <input name="newRead" onChange={handleChange} type="number" className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs outline-none focus:border-blue-500" />
-//           </div>
-//           <div className="flex flex-col gap-1">
-//             <span className="text-[9px] font-semibold uppercase tracking-wider text-gray-400 ml-1">Unit Charge</span>
-//             <input name="elecRate" onChange={handleChange} type="number" placeholder="10" className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs outline-none focus:border-blue-500 placeholder-gray-500" />
-//           </div>
-//         </div>
-
-//         {/* Row 5: Other Charges */}
-//         <div className='grid grid-cols-3 gap-3'>
-//           <div className="relative">
-//             <Droplets className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-blue-400" />
-//             <input name="water" onChange={handleChange} type="number" placeholder="Water" className="w-full bg-slate-900/90 border border-slate-800 focus:border-blue-500 pl-8 pr-2 py-1.5 rounded-lg text-xs outline-none placeholder-gray-500" />
-//           </div>
-//           <div className="relative">
-//             <Trash2 className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-amber-400" />
-//             <input name="trash" onChange={handleChange} type="number" placeholder="Trash" className="w-full bg-slate-900/90 border border-slate-800 focus:border-amber-500 pl-8 pr-2 py-1.5 rounded-lg text-xs outline-none placeholder-gray-500" />
-//           </div>
-//           <div className="relative">
-//             <Wallet className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-indigo-400" />
-//             <input name="balance" onChange={handleChange} type="number" placeholder="Balance" className="w-full bg-slate-900/90 border border-slate-800 focus:border-indigo-500 pl-8 pr-2 py-1.5 rounded-lg text-xs outline-none placeholder-gray-500" />
-//           </div>
-//         </div>
-//       </div>
-
-//       {/* Footer Total Summary Panel */}
-//       <div className='pt-3 mt-4 border-t border-slate-900 flex justify-between items-center'>
-//         <div className='text-gray-500 text-[11px] tracking-wide'>
-//           Units: <span className='text-slate-300 font-semibold'>{electricityUnits}</span> | 
-//           Elec: <span className='text-slate-300 font-semibold'>₹{electricityTotal}</span>
-//         </div>
-//         <div className='text-right'>
-//           <p className='text-[9px] font-semibold tracking-wider text-gray-500 uppercase leading-none mb-1'>Total Bill</p>
-//           <p className='text-xl font-black text-blue-400 tracking-tight'>₹{totalBill.toLocaleString('en-IN')}</p>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default RentCalculator;
-
-
-
 import React, { useState, useEffect, useRef } from 'react';
 import { User, Home, Calendar, Zap, Droplets, Trash2, Wallet, Banknote, Download, Share2 } from 'lucide-react';
 import html2canvas from 'html2canvas';
@@ -143,6 +18,12 @@ const RentCalculator = () => {
   const [rooms, setRooms] = useState([]);
   const [selectedPropertyId, setSelectedPropertyId] = useState('');
   const [selectedRoomId, setSelectedRoomId] = useState('');
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  };
 
   const [form, setForm] = useState({
     tenant: '', owner: '', roomNum: '', date: '',
@@ -217,13 +98,13 @@ const RentCalculator = () => {
   // 3. Save Calculated Receipt Parameters to Supabase via backend API
   const handleSaveReceipt = async () => {
     if (!selectedPropertyId || !selectedRoomId || !form.date) {
-      alert("Please ensure property, room, and billing date are selected.");
+      showToast("Please ensure property, room, and billing date are selected.", "error");
       return;
     }
 
     const targetRoom = rooms.find(r => r.id === selectedRoomId);
     if (!targetRoom?.tenancy_id) {
-      alert("No active tenancy found for this room to attach the receipt to.");
+      showToast("No active tenancy found for this room to attach the receipt to.", "error");
       return;
     }
 
@@ -239,9 +120,9 @@ const RentCalculator = () => {
         previous_balance: Number(form.balance) || 0,
       });
 
-      alert("Receipt saved and synced to the database successfully!");
+      showToast("Receipt saved and synced to database successfully!", "success");
     } catch (err) {
-      alert("Failed to save receipt: " + (err.response?.data?.error || err.message));
+      showToast("Failed to save receipt: " + (err.response?.data?.error || err.message), "error");
     }
   };
 
@@ -251,7 +132,7 @@ const RentCalculator = () => {
     try {
       const canvas = await html2canvas(exportReceiptRef.current, {
         backgroundColor: '#030712',
-        scale: 2, // High resolution crisp scaling factor
+        scale: 2,
         logging: false
       });
       const image = canvas.toDataURL('image/png');
@@ -259,9 +140,10 @@ const RentCalculator = () => {
       link.href = image;
       link.download = `receipt-${form.roomNum || 'unit'}-${form.date || 'date'}.png`;
       link.click();
+      showToast("Receipt downloaded successfully!", "success");
     } catch (err) {
       console.error('Error generating image export:', err);
-      alert("Failed to export receipt image: " + err.message);
+      showToast("Failed to export receipt image: " + err.message, "error");
     }
   };
 
@@ -277,7 +159,7 @@ const RentCalculator = () => {
       
       canvas.toBlob(async (blob) => {
         if (!blob) {
-          alert("Failed to generate receipt image for sharing.");
+          showToast("Failed to generate receipt image for sharing.", "error");
           return;
         }
         
@@ -297,13 +179,13 @@ const RentCalculator = () => {
             }
           }
         } else {
-          alert("Sharing files is not supported on this device/browser. Downloading receipt image instead.");
+          showToast("Sharing not supported on this device. Downloading receipt instead.", "info");
           downloadReceiptImage();
         }
       }, 'image/png');
     } catch (err) {
       console.error('Error sharing receipt:', err);
-      alert("Failed to share receipt. " + err.message);
+      showToast("Failed to share receipt: " + err.message, "error");
     }
   };
 
@@ -315,169 +197,169 @@ const RentCalculator = () => {
         ref={receiptRef}
         className='h-auto sm:h-full w-full max-w-md bg-linear-to-b from-app-card-from to-app-card-to border border-app-card-border p-5 rounded-2xl shadow-2xl text-app-text-primary flex flex-col justify-between relative overflow-hidden transition-colors'
       >
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-px bg-linear-to-r from-transparent via-app-accent/30 to-transparent" />
-      
-      <div className="flex justify-between items-center mb-4">
-        <h2 className='text-xl font-bold text-app-text-primary tracking-tight'>Rent Calculator</h2>
-        <div className="flex items-center gap-1">
-          <button 
-            onClick={handleShare}
-            disabled={isFormIncomplete}
-            className="p-1.5 text-app-text-secondary hover:text-app-text-primary hover:bg-app-card-hover/20 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-app-text-secondary disabled:cursor-not-allowed"
-            title="Share Receipt"
-          >
-            <Share2 className="h-4 w-4" />
-          </button>
-          <button 
-            onClick={downloadReceiptImage}
-            disabled={isFormIncomplete}
-            className="p-1.5 text-app-text-secondary hover:text-app-text-primary hover:bg-app-card-hover/20 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-app-text-secondary disabled:cursor-not-allowed"
-            title="Download Receipt PNG"
-          >
-            <Download className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-      
-      <div className='flex-1 space-y-3.5 overflow-visible sm:overflow-y-auto pr-1 select-custom-scroll'>
-        {/* Row 1: Property & Room Selection Dropdowns */}
-        <div className='grid grid-cols-2 gap-3'>
-          <div className="relative">
-            <Home className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
-            <select 
-              value={selectedPropertyId} 
-              onChange={handlePropertyChange} 
-              className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-primary outline-none appearance-none cursor-pointer transition-colors"
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-px bg-linear-to-r from-transparent via-app-accent/30 to-transparent" />
+        
+        <div className="flex justify-between items-center mb-4">
+          <h2 className='text-xl font-bold text-app-text-primary tracking-tight'>Rent Calculator</h2>
+          <div className="flex items-center gap-1">
+            <button 
+              onClick={handleShare}
+              disabled={isFormIncomplete}
+              className="p-1.5 text-app-text-secondary hover:text-app-text-primary hover:bg-app-card-hover/20 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-app-text-secondary disabled:cursor-not-allowed"
+              title="Share Receipt"
             >
-              <option value="" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100">Choose Property</option>
-              {properties.map(p => (
-                <option key={p.id} value={p.id} className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100">{p.name}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="relative">
-            <Home className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
-            <select 
-              value={selectedRoomId} 
-              onChange={handleRoomChange} 
-              disabled={!selectedPropertyId}
-              className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-primary outline-none appearance-none cursor-pointer disabled:opacity-40 transition-colors"
+              <Share2 className="h-4 w-4" />
+            </button>
+            <button 
+              onClick={downloadReceiptImage}
+              disabled={isFormIncomplete}
+              className="p-1.5 text-app-text-secondary hover:text-app-text-primary hover:bg-app-card-hover/20 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-app-text-secondary disabled:cursor-not-allowed"
+              title="Download Receipt PNG"
             >
-              <option value="" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100">Select Room</option>
-              {rooms.map(r => (
-                <option key={r.id} value={r.id} className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100">{r.room_number}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="relative col-span-2">
-            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
-            <input 
-              name="date" 
-              onChange={handleChange} 
-              type="date" 
-              className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-primary placeholder-app-text-muted outline-none transition-colors dark:scheme-dark" 
-            />
+              <Download className="h-4 w-4" />
+            </button>
           </div>
         </div>
+        
+        <div className='flex-1 space-y-3.5 overflow-visible sm:overflow-y-auto pr-1 select-custom-scroll'>
+          {/* Row 1: Property & Room Selection Dropdowns */}
+          <div className='grid grid-cols-2 gap-3'>
+            <div className="relative">
+              <Home className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
+              <select 
+                value={selectedPropertyId} 
+                onChange={handlePropertyChange} 
+                className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-primary outline-none appearance-none cursor-pointer transition-colors"
+              >
+                <option value="" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100">Choose Property</option>
+                {properties.map(p => (
+                  <option key={p.id} value={p.id} className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100">{p.name}</option>
+                ))}
+              </select>
+            </div>
 
-        {/* Row 2: RESTORED Tenant & Owner Layout Fields */}
-        <div className='grid grid-cols-2 gap-3'>
+            <div className="relative">
+              <Home className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
+              <select 
+                value={selectedRoomId} 
+                onChange={handleRoomChange} 
+                disabled={!selectedPropertyId}
+                className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-primary outline-none appearance-none cursor-pointer disabled:opacity-40 transition-colors"
+              >
+                <option value="" className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100">Select Room</option>
+                {rooms.map(r => (
+                  <option key={r.id} value={r.id} className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100">{r.room_number}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="relative col-span-2">
+              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
+              <input 
+                name="date" 
+                onChange={handleChange} 
+                type="date" 
+                className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-primary placeholder-app-text-muted outline-none transition-colors dark:scheme-dark" 
+              />
+            </div>
+          </div>
+
+          {/* Row 2: Tenant & Owner Layout Fields */}
+          <div className='grid grid-cols-2 gap-3'>
+            <div className="relative">
+              <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
+              <input 
+                name="tenant" 
+                readOnly
+                value={form.tenant} 
+                type="text" 
+                placeholder="Tenant Name" 
+                className="w-full bg-app-card-to/40 border border-app-card-border pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-muted outline-none capitalize transition-colors" 
+              />
+            </div>
+            <div className="relative">
+              <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
+              <input 
+                name="owner" 
+                readOnly
+                value={form.owner} 
+                type="text" 
+                placeholder="Owner Name" 
+                className="w-full bg-app-card-to/40 border border-app-card-border pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-muted outline-none capitalize transition-colors" 
+              />
+            </div>
+          </div>
+
+          <div className='h-px bg-app-card-border my-1' />
+
+          {/* Row 3: Base Rent */}
           <div className="relative">
-            <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
+            <Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-app-tenant-accent/65" />
             <input 
-              name="tenant" 
+              name="baseRent" 
               readOnly
-              value={form.tenant} 
-              type="text" 
-              placeholder="Tenant Name" 
-              className="w-full bg-app-card-to/40 border border-app-card-border pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-muted outline-none capitalize transition-colors" 
+              value={form.baseRent || ''} 
+              type="number" 
+              placeholder="Monthly Base Rent (Auto-filled)" 
+              className="w-full bg-app-card-to/40 border border-app-card-border pl-10 pr-4 py-2 rounded-lg text-xs text-app-text-muted outline-none transition-colors" 
             />
           </div>
-          <div className="relative">
-            <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-text-muted" />
-            <input 
-              name="owner" 
-              readOnly
-              value={form.owner} 
-              type="text" 
-              placeholder="Owner Name" 
-              className="w-full bg-app-card-to/40 border border-app-card-border pl-9 pr-3 py-2 rounded-lg text-xs text-app-text-muted outline-none capitalize transition-colors" 
-            />
+
+          {/* Row 4: Electricity Detailed Components */}
+          <div className='grid grid-cols-3 gap-2 bg-app-card-to border border-app-card-border p-2.5 rounded-xl transition-colors'>
+            <div className="flex flex-col gap-1">
+              <span className="text-[9px] font-semibold uppercase tracking-wider text-app-text-secondary ml-1">Old Reading</span>
+              <input name="oldRead" onChange={handleChange} type="number" className="bg-app-card-from border border-app-card-border rounded px-2 py-1 text-xs text-app-text-primary outline-none focus:border-app-accent transition-colors" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[9px] font-semibold uppercase tracking-wider text-app-text-secondary ml-1">New Reading</span>
+              <input name="newRead" onChange={handleChange} type="number" className="bg-app-card-from border border-app-card-border rounded px-2 py-1 text-xs text-app-text-primary outline-none focus:border-app-accent transition-colors" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[9px] font-semibold uppercase tracking-wider text-app-text-secondary ml-1">Unit Charge</span>
+              <input name="elecRate" value={form.elecRate} onChange={handleChange} type="number" className="bg-app-card-from border border-app-card-border rounded px-2 py-1 text-xs text-app-text-primary outline-none focus:border-app-accent transition-colors" />
+            </div>
+          </div>
+
+          {/* Row 5: Other Charges */}
+          <div className='grid grid-cols-3 gap-3'>
+            <div className="relative">
+              <Droplets className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-accent/60" />
+              <input name="water" onChange={handleChange} type="number" placeholder="Water" className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-8 pr-2 py-1.5 rounded-lg text-xs text-app-text-primary placeholder-app-text-muted outline-none transition-colors" />
+            </div>
+            <div className="relative">
+              <Trash2 className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-danger/60" />
+              <input name="trash" onChange={handleChange} type="number" placeholder="Trash" className="w-full bg-app-card-from border border-app-card-border focus:border-app-danger pl-8 pr-2 py-1.5 rounded-lg text-xs text-app-text-primary placeholder-app-text-muted outline-none transition-colors" />
+            </div>
+            <div className="relative">
+              <Wallet className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-accent/60" />
+              <input name="balance" onChange={handleChange} type="number" placeholder="Balance" className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-8 pr-2 py-1.5 rounded-lg text-xs text-app-text-primary placeholder-app-text-muted outline-none transition-colors" />
+            </div>
           </div>
         </div>
 
-        <div className='h-px bg-app-card-border my-1' />
+        {/* Save Action Sync Trigger */}
+        <button 
+          onClick={handleSaveReceipt}
+          className="mt-4 w-full bg-app-accent hover:bg-app-accent-hover text-white py-2.5 rounded-xl font-medium text-xs transition-colors cursor-pointer shadow-md"
+        >
+          Generate & Save
+        </button>
 
-        {/* Row 3: Base Rent */}
-        <div className="relative">
-          <Banknote className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-app-tenant-accent/65" />
-          <input 
-            name="baseRent" 
-            readOnly
-            value={form.baseRent || ''} 
-            type="number" 
-            placeholder="Monthly Base Rent (Auto-filled)" 
-            className="w-full bg-app-card-to/40 border border-app-card-border pl-10 pr-4 py-2 rounded-lg text-xs text-app-text-muted outline-none transition-colors" 
-          />
-        </div>
-
-        {/* Row 4: Electricity Detailed Components */}
-        <div className='grid grid-cols-3 gap-2 bg-app-card-to border border-app-card-border p-2.5 rounded-xl transition-colors'>
-          <div className="flex flex-col gap-1">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-app-text-secondary ml-1">Old Reading</span>
-            <input name="oldRead" onChange={handleChange} type="number" className="bg-app-card-from border border-app-card-border rounded px-2 py-1 text-xs text-app-text-primary outline-none focus:border-app-accent transition-colors" />
+        {/* Footer Total Summary Panel */}
+        <div className='pt-3 mt-4 border-t border-app-card-border flex justify-between items-center transition-colors'>
+          <div className='text-app-text-muted text-[11px] tracking-wide'>
+            Units: <span className='text-app-text-primary font-semibold'>{electricityUnits}</span> | 
+            Elec: <span className='text-app-text-primary font-semibold'>₹{electricityTotal}</span>
           </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-app-text-secondary ml-1">New Reading</span>
-            <input name="newRead" onChange={handleChange} type="number" className="bg-app-card-from border border-app-card-border rounded px-2 py-1 text-xs text-app-text-primary outline-none focus:border-app-accent transition-colors" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-app-text-secondary ml-1">Unit Charge</span>
-            <input name="elecRate" value={form.elecRate} onChange={handleChange} type="number" className="bg-app-card-from border border-app-card-border rounded px-2 py-1 text-xs text-app-text-primary outline-none focus:border-app-accent transition-colors" />
-          </div>
-        </div>
-
-        {/* Row 5: Other Charges */}
-        <div className='grid grid-cols-3 gap-3'>
-          <div className="relative">
-            <Droplets className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-accent/60" />
-            <input name="water" onChange={handleChange} type="number" placeholder="Water" className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-8 pr-2 py-1.5 rounded-lg text-xs text-app-text-primary placeholder-app-text-muted outline-none transition-colors" />
-          </div>
-          <div className="relative">
-            <Trash2 className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-danger/60" />
-            <input name="trash" onChange={handleChange} type="number" placeholder="Trash" className="w-full bg-app-card-from border border-app-card-border focus:border-app-danger pl-8 pr-2 py-1.5 rounded-lg text-xs text-app-text-primary placeholder-app-text-muted outline-none transition-colors" />
-          </div>
-          <div className="relative">
-            <Wallet className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-app-accent/60" />
-            <input name="balance" onChange={handleChange} type="number" placeholder="Balance" className="w-full bg-app-card-from border border-app-card-border focus:border-app-accent pl-8 pr-2 py-1.5 rounded-lg text-xs text-app-text-primary placeholder-app-text-muted outline-none transition-colors" />
+          <div className='text-right'>
+            <p className='text-[9px] font-semibold tracking-wider text-app-text-muted uppercase leading-none mb-1'>Total Bill</p>
+            <p className='text-xl font-black text-app-accent tracking-tight'>₹{totalBill.toLocaleString('en-IN')}</p>
           </div>
         </div>
       </div>
 
-      {/* Save Action Sync Trigger */}
-      <button 
-        onClick={handleSaveReceipt}
-        className="mt-4 w-full bg-app-accent hover:bg-app-accent-hover text-white py-2.5 rounded-xl font-medium text-xs transition-colors cursor-pointer shadow-md"
-      >
-        Generate & Save
-      </button>
-
-      {/* Footer Total Summary Panel */}
-      <div className='pt-3 mt-4 border-t border-app-card-border flex justify-between items-center transition-colors'>
-        <div className='text-app-text-muted text-[11px] tracking-wide'>
-          Units: <span className='text-app-text-primary font-semibold'>{electricityUnits}</span> | 
-          Elec: <span className='text-app-text-primary font-semibold'>₹{electricityTotal}</span>
-        </div>
-        <div className='text-right'>
-          <p className='text-[9px] font-semibold tracking-wider text-app-text-muted uppercase leading-none mb-1'>Total Bill</p>
-          <p className='text-xl font-black text-app-accent tracking-tight'>₹{totalBill.toLocaleString('en-IN')}</p>
-        </div>
-      </div>
-    </div>
-
-      {/* Hidden premium receipt voucher for image export and sharing (styled with hex to avoid html2canvas oklch crash) */}
+      {/* Hidden premium receipt voucher for image export */}
       <div style={{ position: 'absolute', left: '-9999px', top: '-9999px' }}>
         <div 
           ref={exportReceiptRef}
@@ -499,7 +381,7 @@ const RentCalculator = () => {
               <div style={{ fontSize: '10px', color: '#9ca3af', marginTop: '2px' }}>RENTAL STATEMENT</div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <span style={{ display: 'flex', justifyContent:'center' , alignItems:'center' , fontSize: '10px', background: '#1e3a8a', color: '#93c5fd', padding: '4px 8px', borderRadius: '9999px', fontWeight: 'bold', border: '1px solid #1d4ed8' }}>
+              <span style={{ display: 'flex', justifyContent:'center', alignItems:'center', fontSize: '10px', background: '#1e3a8a', color: '#93c5fd', padding: '4px 8px', borderRadius: '9999px', fontWeight: 'bold', border: '1px solid #1d4ed8' }}>
                 Pending
               </span>
             </div>
@@ -581,6 +463,17 @@ const RentCalculator = () => {
           </div>
         </div>
       </div>
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 bg-app-bg border border-app-accent-border rounded-xl shadow-2xl transition-all select-none animate-in fade-in slide-in-from-bottom-2"
+          style={{ borderLeft: `4px solid ${toast.type === 'error' ? 'var(--danger-color, #ef4444)' : 'var(--accent-color, #10b981)'}` }}
+        >
+          <div className={`w-2 h-2 rounded-full animate-ping shrink-0 ${toast.type === 'error' ? 'bg-app-danger' : 'bg-app-accent'}`} />
+          <p className="text-xs text-app-text-primary font-medium leading-relaxed">{toast.message}</p>
+        </div>
+      )}
     </>
   );
 };

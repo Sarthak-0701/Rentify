@@ -6,6 +6,7 @@ import crypto from 'crypto';
 export const createRoom = async (req, res, next) => {
   try {
     const { property_id, room_number, base_rent, is_occupied, tenant_name } = req.body;
+    const dbClient = adminSupabase || req.supabase;
 
     if (!property_id) {
       return res.status(400).json({
@@ -21,13 +22,13 @@ export const createRoom = async (req, res, next) => {
       });
     }
 
-    // Verify property ownership
-    const { data: property, error: propErr } = await req.supabase
+    // Verify property ownership using dbClient
+    const { data: property, error: propErr } = await dbClient
       .from('properties')
-      .select('id')
+      .select('id, owner_id')
       .eq('id', property_id)
       .eq('owner_id', req.user.id)
-      .single();
+      .maybeSingle();
 
     if (propErr || !property) {
       return res.status(403).json({
@@ -37,7 +38,7 @@ export const createRoom = async (req, res, next) => {
     }
 
     // Insert room
-    const { data: room, error: roomErr } = await req.supabase
+    const { data: room, error: roomErr } = await dbClient
       .from('rooms')
       .insert({
         property_id,
@@ -49,15 +50,14 @@ export const createRoom = async (req, res, next) => {
 
     if (roomErr) throw roomErr;
 
-    // Generate permanent room invite code using crypto module
+    // Generate permanent room invite code
     const inviteCode = 'RENT-' + crypto.randomBytes(3).toString('hex').toUpperCase();
     const occupied = Boolean(is_occupied);
     const cleanTenantName = occupied && tenant_name && String(tenant_name).trim() !== ''
       ? String(tenant_name).trim()
       : null;
 
-    // Insert linked tenancy via adminSupabase (bypasses RLS so invite code & tenancy are guaranteed to persist)
-    const dbClient = adminSupabase || req.supabase;
+    // Insert linked tenancy
     const { data: tenancy, error: tenancyErr } = await dbClient
       .from('tenancies')
       .insert({
@@ -102,8 +102,9 @@ export const createRoom = async (req, res, next) => {
 export const getRoomById = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const dbClient = adminSupabase || req.supabase;
 
-    const { data, error } = await req.supabase
+    const { data, error } = await dbClient
       .from('rooms')
       .select(`
         id,
@@ -116,7 +117,7 @@ export const getRoomById = async (req, res, next) => {
           address,
           owner_id
         ),
-        tenancies (
+        tenancies!tenancies_room_id_fkey (
           id,
           tenant_id,
           offline_tenant_name,
@@ -150,11 +151,10 @@ export const getRoomById = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Room not found.' });
     }
 
-    // Enrich tenancies with tenant profile names if tenant_id exists
     if (data.tenancies && data.tenancies.length > 0) {
       const tenantIds = data.tenancies.map((t) => t.tenant_id).filter(Boolean);
       if (tenantIds.length > 0) {
-        const { data: profiles } = await adminSupabase
+        const { data: profiles } = await dbClient
           .from('profiles')
           .select('id, full_name')
           .in('id', tenantIds);
@@ -186,7 +186,7 @@ export const updateRoom = async (req, res, next) => {
     if (room_number !== undefined) updates.room_number = String(room_number).trim();
     if (base_rent !== undefined) updates.base_rent = Number(base_rent);
 
-    const { data, error } = await req.supabase
+    const { data, error } = await dbClient
       .from('rooms')
       .update(updates)
       .eq('id', id)
@@ -195,7 +195,6 @@ export const updateRoom = async (req, res, next) => {
 
     if (error) throw error;
 
-    // Check existing room tenancy
     const { data: existingTenancy } = await dbClient
       .from('tenancies')
       .select('id, invite_code')
@@ -204,9 +203,7 @@ export const updateRoom = async (req, res, next) => {
 
     if (existingTenancy) {
       const tenancyUpdates = {};
-      if (base_rent !== undefined) {
-        tenancyUpdates.rent_amount = Number(base_rent);
-      }
+      if (base_rent !== undefined) tenancyUpdates.rent_amount = Number(base_rent);
 
       if (is_occupied !== undefined || tenant_name !== undefined) {
         const occupied = Boolean(is_occupied);
@@ -216,7 +213,6 @@ export const updateRoom = async (req, res, next) => {
             tenancyUpdates.offline_tenant_name = tenant_name ? String(tenant_name).trim() : null;
           }
         } else {
-          // Vacating the room: clear offline name and linked tenant id, keep status active
           tenancyUpdates.status = 'active';
           tenancyUpdates.offline_tenant_name = null;
           tenancyUpdates.tenant_id = null;
@@ -230,7 +226,6 @@ export const updateRoom = async (req, res, next) => {
           .eq('id', existingTenancy.id);
       }
     } else {
-      // If no tenancy existed, provision a new one with a fresh invite code
       const inviteCode = 'RENT-' + crypto.randomBytes(3).toString('hex').toUpperCase();
       const occupied = Boolean(is_occupied);
       await dbClient.from('tenancies').insert({
@@ -257,38 +252,50 @@ export const updateRoom = async (req, res, next) => {
   }
 };
 
-// 4. DELETE ROOM
+// 4. HARD DELETE ROOM (Postgres CASCADE handles tenancies, receipts, payments)
 export const deleteRoom = async (req, res, next) => {
   try {
     const { id } = req.params;
     const dbClient = adminSupabase || req.supabase;
 
-    // Remove linked tenancies (and cascade receipts if any)
-    const { data: linkedTenancies } = await dbClient
-      .from('tenancies')
-      .select('id')
-      .eq('room_id', id);
+    // 1. Verify property ownership
+    const { data: room, error: roomErr } = await dbClient
+      .from('rooms')
+      .select('id, property_id, properties!inner(owner_id)')
+      .eq('id', id)
+      .single();
 
-    if (linkedTenancies && linkedTenancies.length > 0) {
-      const tenancyIds = linkedTenancies.map((t) => t.id);
-      await dbClient.from('receipts').delete().in('tenancy_id', tenancyIds);
-      await dbClient.from('tenancies').delete().eq('room_id', id);
+    if (roomErr || !room || room.properties?.owner_id !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: 'Unauthorized: You do not own the property containing this room.',
+      });
     }
 
-    const { error } = await req.supabase
+    // 2. Hard delete room
+    const { error: deleteErr } = await dbClient
       .from('rooms')
       .delete()
       .eq('id', id);
 
-    if (error) throw error;
+    if (deleteErr) throw deleteErr;
 
+    // 3. Clear Redis caches
     try {
-      await invalidateCachePattern(`owner:properties:${req.user.id}*`);
+      await Promise.all([
+        invalidateCachePattern(`owner:properties:${req.user.id}*`),
+        invalidateCachePattern(`receipts:user:${req.user.id}*`),
+        invalidateCachePattern('tenant:rentals:*'),
+        invalidateCachePattern('receipts:user:*'),
+      ]);
     } catch (cacheErr) {
       console.warn('Cache invalidation warning:', cacheErr.message);
     }
 
-    return res.status(200).json({ success: true, message: 'Room deleted successfully.' });
+    return res.status(200).json({
+      success: true,
+      message: 'Room permanently deleted.',
+    });
   } catch (err) {
     next(err);
   }

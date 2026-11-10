@@ -48,19 +48,17 @@ export const setCache = async (key, value, ttlInSeconds = 300) => {
  * @param {string} pattern
  */
 export const invalidateCachePattern = async (pattern) => {
-    if(!redis) return;
-    try{
-        let cursor = 0;
-        do{
-            const [nextCursor, keys] = await redis.scan(cursor, { match: pattern, count: 50 });
-            cursor = Number(nextCursor);
-            if(keys && keys.length > 0){
-                await redis.del(...keys);
-            }
-        }
-        while(cursor !== 0);
-    }
-    catch(error){
-        console.error(`Upstash Invalidation error for pattern "${pattern}":`, error.message);
-    }
+  if (!redis) return;
+  try {
+    let cursor = 0;
+    do {
+      const [nextCursor, keys] = await redis.scan(cursor, { match: pattern, count: 50 });
+      cursor = Number(nextCursor);
+      if (keys && keys.length > 0) {
+        await redis.del(...keys);
+      }
+    } while (cursor !== 0);
+  } catch (error) {
+    console.error(`Upstash Invalidation error for pattern "${pattern}":`, error.message);
+  }
 };
